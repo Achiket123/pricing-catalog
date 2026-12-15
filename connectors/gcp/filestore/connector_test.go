@@ -22,8 +22,8 @@ func TestConnectorContract(t *testing.T) {
 	}
 
 	records := testkit.AssertConnectorContract(t, newConnector)
-	if len(records) != 14 {
-		t.Fatalf("expected 14 records, got %d", len(records))
+	if len(records) != 15 {
+		t.Fatalf("expected 15 records, got %d", len(records))
 	}
 
 	type spotKey struct {

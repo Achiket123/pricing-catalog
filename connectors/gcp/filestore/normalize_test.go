@@ -47,11 +47,14 @@ func TestNormalizePricesHappyPath(t *testing.T) {
 	if r.SKU != "filestore-basic_hdd-capacity" {
 		t.Errorf("sku: got %q", r.SKU)
 	}
+	if r.ProviderSKUID != r.SKU {
+		t.Errorf("provider sku id: want %q, got %q", r.SKU, r.ProviderSKUID)
+	}
 	if r.Region != "us-central1" {
 		t.Errorf("region should be lowercased, got %q", r.Region)
 	}
-	if r.BillingUnit != "gib_month" {
-		t.Errorf("billing unit: got %q", r.BillingUnit)
+	if r.BillingUnit != unitGiBMonth {
+		t.Errorf("billing unit: want %q, got %q", unitGiBMonth, r.BillingUnit)
 	}
 	if r.PurchaseModel != purchaseModel {
 		t.Errorf("purchase model: got %q", r.PurchaseModel)
@@ -59,14 +62,16 @@ func TestNormalizePricesHappyPath(t *testing.T) {
 	if r.Price.Amount != "0.16" || r.Price.Currency != currencyUSD {
 		t.Errorf("price: got %+v", r.Price)
 	}
-	if r.Tier == nil || r.Tier.StartQuantity != "1024" || r.Tier.EndQuantity != "65433.6" {
-		t.Errorf("tier: got %+v", r.Tier)
+	if r.Tier != nil {
+		t.Errorf("capacity range must not be recorded as Tier, got %+v", r.Tier)
+	}
+	if r.Attributes["capacity_min_gib"] != "1024" || r.Attributes["capacity_max_gib"] != "65433.6" {
+		t.Errorf("capacity range attributes: got %+v", r.Attributes)
 	}
 	if r.Source.URL != pricingPageURL || r.Source.Type != sourceType {
 		t.Errorf("source: got %+v", r.Source)
 	}
 }
-
 func TestNormalizePricesBillingUnits(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -77,19 +82,19 @@ func TestNormalizePricesBillingUnits(t *testing.T) {
 		{
 			name:     "instance uses monthly instance price",
 			entry:    priceEntry{Tier: "zonal", Region: "us-central1", Dimension: "instance", PricePerMonth: "20.00"},
-			wantUnit: "instance_month",
+			wantUnit: unitMonth,
 			wantAmt:  "20.00",
 		},
 		{
 			name:     "iops uses monthly iops price",
 			entry:    priceEntry{Tier: "regional", Region: "us-central1", Dimension: "iops", PricePerIOPSMonth: "0.027"},
-			wantUnit: "iops_month",
+			wantUnit: unitIOPSMonth,
 			wantAmt:  "0.027",
 		},
 		{
 			name:     "backup capacity uses GiB month",
 			entry:    priceEntry{Tier: "backup", Region: "us-central1", Dimension: "backup_capacity", PricePerGiBMonth: "0.08"},
-			wantUnit: "gib_month",
+			wantUnit: unitGiBMonth,
 			wantAmt:  "0.08",
 		},
 	}
@@ -159,12 +164,11 @@ func TestNormalizePricesDimensionsAndNotes(t *testing.T) {
 	if r.Attributes["notes"] != "waived at 1 TiB and above" {
 		t.Errorf("notes not preserved: got %+v", r.Attributes)
 	}
-	if r.Tier != nil {
-		t.Errorf("expected nil tier when no capacity range, got %+v", r.Tier)
+	if _, ok := r.Attributes["capacity_min_gib"]; ok {
+		t.Errorf("unexpected capacity attribute on instance row: %+v", r.Attributes)
 	}
 }
-
-func TestNormalizePricesOpenEndedTier(t *testing.T) {
+func TestNormalizePricesOpenEndedCapacity(t *testing.T) {
 	src := baseSource(priceEntry{
 		Tier:             "basic_ssd",
 		Region:           "us-central1",
@@ -177,8 +181,15 @@ func TestNormalizePricesOpenEndedTier(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if records[0].Tier == nil || records[0].Tier.EndQuantity != "" {
-		t.Errorf("expected open-ended tier, got %+v", records[0].Tier)
+	r := records[0]
+	if r.Attributes["capacity_min_gib"] != "2560" {
+		t.Errorf("capacity_min_gib: got %+v", r.Attributes)
+	}
+	if _, ok := r.Attributes["capacity_max_gib"]; ok {
+		t.Errorf("open-ended range should omit capacity_max_gib, got %+v", r.Attributes)
+	}
+	if r.Tier != nil {
+		t.Errorf("Tier must stay unset for capacity ranges, got %+v", r.Tier)
 	}
 }
 

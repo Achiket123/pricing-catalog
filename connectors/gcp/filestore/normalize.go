@@ -4,10 +4,11 @@ import (
 	"cmp"
 	"fmt"
 	"math/big"
-	"pricing-catalog/pkg/catalog"
 	"slices"
 	"strconv"
 	"strings"
+
+	"pricing-catalog/pkg/catalog"
 )
 
 const (
@@ -15,6 +16,14 @@ const (
 	productName   = "Cloud Filestore"
 	purchaseModel = "on_demand"
 	currencyUSD   = "USD"
+	serviceName   = "filestore"
+)
+
+// House billing units, aligned with the persistent-disk connector.
+const (
+	unitGiBMonth  = "GiBy.mo"
+	unitMonth     = "mo"
+	unitIOPSMonth = "IOPS.mo" // unverified against persistent-disk; see DESIGN notes
 )
 
 // normalizePrices validates every fixture entry and converts it into a
@@ -24,7 +33,7 @@ func normalizePrices(src *sourceFile) ([]catalog.PricingRecord, error) {
 	if src.Provider != providerName {
 		return nil, fmt.Errorf("unexpected provider %q", src.Provider)
 	}
-	if src.Service != "filestore" {
+	if src.Service != serviceName {
 		return nil, fmt.Errorf("unexpected service %q", src.Service)
 	}
 	if len(src.Prices) == 0 {
@@ -74,16 +83,28 @@ func normalizeEntry(src *sourceFile, p priceEntry) (catalog.PricingRecord, error
 		return catalog.PricingRecord{}, fmt.Errorf("negative price %q", amount)
 	}
 
+	custom := p.CustomPerformance != nil && *p.CustomPerformance
+	sku := skuID(p.Tier, p.Dimension, custom)
+
 	dims := map[string]string{
 		"tier":      p.Tier,
 		"dimension": p.Dimension,
 	}
-	custom := p.CustomPerformance != nil && *p.CustomPerformance
 	if p.CustomPerformance != nil {
 		dims["custom_performance"] = strconv.FormatBool(custom)
 	}
 
+	// Capacity ranges describe the quantity a rate applies to, which is not
+	// the same thing as the catalog Tier (a price that applies from a given
+	// quantity). They are therefore recorded as attributes, and Tier is left
+	// unset for these rows.
 	attrs := map[string]string{}
+	if p.CapacityMinGiB != "" {
+		attrs["capacity_min_gib"] = p.CapacityMinGiB
+	}
+	if p.CapacityMaxGiB != "" {
+		attrs["capacity_max_gib"] = p.CapacityMaxGiB
+	}
 	if p.Notes != "" {
 		attrs["notes"] = p.Notes
 	}
@@ -91,8 +112,9 @@ func normalizeEntry(src *sourceFile, p priceEntry) (catalog.PricingRecord, error
 	return catalog.PricingRecord{
 		Provider:          providerName,
 		Product:           productName,
-		SKU:               skuID(p.Tier, p.Dimension, custom),
+		SKU:               sku,
 		ProviderProductID: src.Service,
+		ProviderSKUID:     sku,
 		Region:            region,
 		PurchaseModel:     purchaseModel,
 		BillingUnit:       billingUnit,
@@ -102,7 +124,6 @@ func normalizeEntry(src *sourceFile, p priceEntry) (catalog.PricingRecord, error
 			Amount:   amount,
 			Currency: currencyUSD,
 		},
-		Tier: tierFor(p),
 		Source: catalog.Source{
 			Type: sourceType,
 			URL:  src.SourceURL,
@@ -112,22 +133,21 @@ func normalizeEntry(src *sourceFile, p priceEntry) (catalog.PricingRecord, error
 }
 
 // priceFor selects the monthly rate field that matches the dimension and
-// returns the decimal amount and its canonical billing unit
+// returns the decimal amount and its house billing unit.
 func priceFor(p priceEntry) (string, string, error) {
 	var amount, unit string
 	switch p.Dimension {
 	case "instance":
-		amount, unit = p.PricePerMonth, "instance_month"
+		amount, unit = p.PricePerMonth, unitMonth
 	case "capacity", "backup_capacity":
-		amount, unit = p.PricePerGiBMonth, "gib_month"
+		amount, unit = p.PricePerGiBMonth, unitGiBMonth
 	case "iops":
-		amount, unit = p.PricePerMonth, "iops_month"
+		amount, unit = p.PricePerIOPSMonth, unitIOPSMonth
 	}
 	if strings.TrimSpace(amount) == "" {
 		return "", "", fmt.Errorf("missing monthly price for dimension %q", p.Dimension)
-
 	}
-	return amount, unit, nil
+	return strings.TrimSpace(amount), unit, nil
 }
 
 // skuID builds a stable SKU identifier such as "filestore-zonal-capacity-custom".
@@ -137,20 +157,4 @@ func skuID(tier, dimension string, custom bool) string {
 		id += "-custom"
 	}
 	return id
-}
-
-// tierFor returns the capacity range for a row, or nil when the row has none.
-// An absent end quantity means the range is infinite
-func tierFor(p priceEntry) *catalog.Tier {
-	if p.CapacityMinGiB == "" && p.CapacityMaxGiB == "" {
-		return nil
-	}
-	start := p.CapacityMinGiB
-	if start != "" {
-		start = "0"
-	}
-	return &catalog.Tier{
-		StartQuantity: start,
-		EndQuantity:   p.CapacityMaxGiB,
-	}
 }
