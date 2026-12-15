@@ -1,0 +1,23 @@
+{
+  "provider": "gcp",
+  "service": "filestore",
+  "source_url": "https://cloud.google.com/filestore/pricing",
+  "captured_at": "2026-12-14",
+  "prices": [
+    {"tier": "basic_hdd", "region": "us-central1", "dimension": "instance", "price_per_hour": "0.045205479", "price_per_month": "33.00", "notes": "per-instance fee, waived at 1 TiB and above; 100 GB to 1 TiB only for GKE via Filestore CSI driver"},
+    {"tier": "basic_hdd", "region": "us-central1", "dimension": "capacity", "price_per_gib_hour": "0.000219178", "price_per_gib_month": "0.16", "capacity_min_gib": "1024", "capacity_max_gib": "65433.6"},
+    {"tier": "basic_ssd", "region": "us-central1", "dimension": "capacity", "price_per_gib_hour": "0.000410959", "price_per_gib_month": "0.30", "capacity_min_gib": "2560"},
+    {"tier": "zonal", "region": "us-central1", "dimension": "capacity", "custom_performance": false, "price_per_gib_hour": "0.000342466", "price_per_gib_month": "0.25"},
+    {"tier": "zonal", "region": "us-central1", "dimension": "instance", "custom_performance": true, "price_per_hour": "0.02739726", "price_per_month": "20.00"},
+    {"tier": "zonal", "region": "us-central1", "dimension": "capacity", "custom_performance": true, "price_per_gib_hour": "0.000164384", "price_per_gib_month": "0.12"},
+    {"tier": "zonal", "region": "us-central1", "dimension": "iops", "custom_performance": true, "price_per_iops_hour": "0.000019863", "price_per_iops_month": "0.0145"},
+    {"tier": "regional", "region": "us-central1", "dimension": "capacity", "custom_performance": false, "price_per_gib_hour": "0.000616438", "price_per_gib_month": "0.45"},
+    {"tier": "regional", "region": "us-central1", "dimension": "instance", "custom_performance": true, "price_per_hour": "0.054794521", "price_per_month": "40.00"},
+    {"tier": "regional", "region": "us-central1", "dimension": "capacity", "custom_performance": true, "price_per_gib_hour": "0.000287671", "price_per_gib_month": "0.21"},
+    {"tier": "regional", "region": "us-central1", "dimension": "iops", "custom_performance": true, "price_per_iops_hour": "0.000036986", "price_per_iops_month": "0.027"},
+    {"tier": "enterprise", "region": "us-central1", "dimension": "capacity", "price_per_gib_hour": "0.000616438", "price_per_gib_month": "0.45"},
+    {"tier": "backup", "region": "us-central1", "dimension": "backup_capacity", "price_per_gib_hour": "0.000109589", "price_per_gib_month": "0.08", "notes": "minimum charge one hour"},
+    {"tier": "basic_hdd", "region": "us-west1", "dimension": "capacity", "price_per_gib_month": "0.16", "notes": "cross-check: Google worked example, 2 TiB = 327.68 USD"},
+    {"tier": "zonal", "region": "europe-west1", "dimension": "capacity", "custom_performance": false, "price_per_gib_month": "0.28", "notes": "cross-check: Google worked example, 10 TiB = 2867.20 USD"}
+  ]
+}
