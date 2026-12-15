@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	sourceType    = "pricing_page"
+	sourceType    = "gcp_pricing_page"
 	productName   = "Cloud Filestore"
 	purchaseModel = "on_demand"
 	currencyUSD   = "USD"
