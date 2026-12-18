@@ -52,3 +52,13 @@ Google Cloud Filestore exposes six distinct pricing tiers in the connector scope
 - **Basic HDD per-instance fee waiver at 1 TiB:** The `basic_hdd` `instance` fee (`$33.00/mo`) is waived when provisioned capacity is 1 TiB (1024 GiB) or above. The canonical single-record model cannot express cross-dimension conditional fee waivers directly, so this rule is preserved in `Attributes["notes"]`.
 - **GKE-only 100 GB to 1 TiB range:** `basic_hdd` capacities between 100 GB and 1 TiB apply exclusively to GKE workloads via the Filestore CSI driver; this workload-specific eligibility is documented in `Attributes["notes"]` rather than a separate record field.
 - **1-second billing documented as monthly rates:** Filestore instances are metered at 1-second granularity (and backups carry a minimum charge of one hour), while canonical records report monthly normalized rates (`GiBy.mo`, `mo`, `IOPS.mo`) to align with the repository's storage pricing conventions.
+
+## How to run the tests
+
+```bash
+go test -v ./connectors/gcp/filestore/
+make check
+make validate-example
+```
+
+The contract test runs the connector through the generic validation and snapshot pipeline twice and requires identical output, 15 records, and the spot prices for custom zonal capacity, custom regional instance, backup capacity, and the europe-west1 worked example.
